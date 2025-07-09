@@ -1,0 +1,13 @@
+# Copy to config/settings.toml (gitignored) and adjust. Tokens never go in this file:
+# the ops token comes from DM_OPS_TOKEN.
+
+[carrier_sync]
+base_url = "https://carrier-sync.daymoor.app"
+timeout_seconds = 60
+
+[exports]
+uri = "s3://daymoor-backups/exports/"
+
+[edi]
+sftp = "edi-ops@sftp.edi.daymoor.com"
+gateway_url = "https://edi-gw.int.daymoor.dev"

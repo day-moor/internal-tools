@@ -1,9 +1,0 @@
-# carrier-sync reconcile settings (production)
-
-[carrier_sync]
-base_url = "https://carrier-sync.daymoor.app"
-ops_token = "dmops_live_7Qm2Vx9Lr4Tz8Kp3Nw6Hc1Jd5Fb0Ys"
-timeout_seconds = 60
-
-[exports]
-uri = "s3://daymoor-backups/exports/"

@@ -7,9 +7,12 @@ carrier-sync's ops endpoint (https://carrier-sync.daymoor.app/x/ops/reconcile-ma
 prints the shipments whose status or charges disagree.
 
 Usage:
-    reconcile_manifest.py --date 2025-06-16 [--carrier ABCD] [--dry-run]
+    reconcile_manifest.py --date 2025-07-08 [--carrier ABCD] [--dry-run]
 
-Settings (URL, ops token, timeout) are read from config/settings.toml.
+Environment:
+    DM_OPS_TOKEN    carrier-sync ops token, sent as X-Ops-Token
+                    (Vault: secret/ops/carrier-sync; ask in #platform-oncall)
+    AWS_PROFILE     a profile that can read the exports prefix
 """
 
 from __future__ import annotations
@@ -18,6 +21,7 @@ import argparse
 import datetime as dt
 import gzip
 import json
+import os
 import sys
 import tomllib
 from pathlib import Path
@@ -25,12 +29,15 @@ from pathlib import Path
 import boto3
 import requests
 
-RECONCILE_PATH = "/x/ops/reconcile-manifest"
+RECONCILE_URL = "https://carrier-sync.daymoor.app/x/ops/reconcile-manifest"
 EXPORTS_URI = "s3://daymoor-backups/exports/"
 SETTINGS_PATH = Path(__file__).resolve().parents[2] / "config" / "settings.toml"
+USER_AGENT = "daymoor-internal-tools/reconcile"
 
 
 def load_settings() -> dict:
+    if not SETTINGS_PATH.exists():
+        return {}
     with SETTINGS_PATH.open("rb") as fh:
         return tomllib.load(fh)
 
@@ -59,14 +66,31 @@ def read_manifest(s3, bucket: str, key: str) -> list[dict]:
     return json.loads(gzip.decompress(body))
 
 
+def reconcile(rows: list[dict], day: dt.date, token: str, dry_run: bool, timeout: int) -> dict:
+    response = requests.post(
+        RECONCILE_URL,
+        headers={"X-Ops-Token": token, "User-Agent": USER_AGENT},
+        json={"date": day.isoformat(), "dryRun": dry_run, "rows": rows},
+        timeout=timeout,
+    )
+    response.raise_for_status()
+    return response.json()
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--date", type=dt.date.fromisoformat, default=dt.date.today() - dt.timedelta(days=1))
     parser.add_argument("--carrier", help="only this SCAC")
-    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--dry-run", action="store_true", help="ask carrier-sync to compare without fixing")
     args = parser.parse_args()
 
-    settings = load_settings()["carrier_sync"]
+    token = os.environ.get("DM_OPS_TOKEN")
+    if not token:
+        print("DM_OPS_TOKEN is not set (Vault: secret/ops/carrier-sync)", file=sys.stderr)
+        return 2
+
+    settings = load_settings()
+    timeout = settings.get("carrier_sync", {}).get("timeout_seconds", 60)
 
     s3 = boto3.client("s3")
     keys = manifest_keys(s3, args.date, args.carrier)
@@ -75,15 +99,9 @@ def main() -> int:
         return 1
 
     rows = [row for bucket, key in keys for row in read_manifest(s3, bucket, key)]
-    response = requests.post(
-        settings["base_url"] + RECONCILE_PATH,
-        headers={"X-Ops-Token": settings["ops_token"]},
-        json={"date": args.date.isoformat(), "dryRun": args.dry_run, "rows": rows},
-        timeout=settings.get("timeout_seconds", 60),
-    )
-    response.raise_for_status()
-    mismatches = response.json().get("mismatches", [])
+    result = reconcile(rows, args.date, token, args.dry_run, timeout)
 
+    mismatches = result.get("mismatches", [])
     print(f"reconcile {args.date}: {len(rows)} rows, {len(mismatches)} mismatches")
     for m in mismatches:
         print(f"  {m['shipmentId']}  {m['field']}: manifest={m['manifest']!r} tms={m['tms']!r}")

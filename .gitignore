@@ -1,4 +1,7 @@
 .venv/
 __pycache__/
 *.pyc
+.env
+# local settings may hold tokens; use config/settings.example.toml as the template
+config/settings.toml
 *.x12

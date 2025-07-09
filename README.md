@@ -1,15 +1,31 @@
 # internal-tools
 
-Ops scripts for the integrations team.
+Day-to-day scripts for platform engineering and the integrations team. Not a product: no support, no
+compatibility promises.
 
-## reconcile_manifest.py
+| Path | What |
+| --- | --- |
+| `scripts/reconcile/reconcile_manifest.py` | Compare a day's carrier manifests with carrier-sync and flag mismatches |
+| `edi/replay_batch.sh` | Re-run a failed EDI batch through the gateway |
 
-Compares a day's carrier manifests (nightly export in s3://daymoor-backups/exports/) with carrier-sync.
+## Setup
 
 ```sh
 python3 -m venv .venv && . .venv/bin/activate
 pip install -r requirements.txt
-scripts/reconcile/reconcile_manifest.py --date 2025-06-16 --dry-run
+cp config/settings.example.toml config/settings.toml
+export DM_OPS_TOKEN=...   # Vault: secret/ops/carrier-sync
 ```
 
-Reads the carrier-sync URL and ops token from `config/settings.toml`.
+`config/settings.toml` is gitignored. Never commit tokens: carrier-sync and the EDI gateway accept the ops token
+from the `DM_OPS_TOKEN` environment variable only.
+
+## Running a reconcile
+
+```sh
+scripts/reconcile/reconcile_manifest.py --date 2026-03-02 --dry-run
+scripts/reconcile/reconcile_manifest.py --date 2026-03-02 --notify
+```
+
+Exit code 1 means there are blocking mismatches; the runbook for those is "Manifest reconcile mismatches" on the
+runbooks site.
