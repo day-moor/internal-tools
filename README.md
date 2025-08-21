@@ -7,6 +7,7 @@ compatibility promises.
 | --- | --- |
 | `scripts/reconcile/reconcile_manifest.py` | Compare a day's carrier manifests with carrier-sync and flag mismatches |
 | `edi/replay_batch.sh` | Re-run a failed EDI batch through the gateway |
+| `tms/` | Notes on the McLeod LoadMaster TMS and how it feeds carrier-sync |
 
 ## Setup
 
