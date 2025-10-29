@@ -1,5 +1,5 @@
-# Copy to config/settings.toml (gitignored) and adjust. Tokens never go in this file:
-# the ops token comes from DM_OPS_TOKEN.
+# Copy to config/settings.toml (gitignored) and adjust. Tokens and keys never go in this file:
+# the ops token comes from DM_OPS_TOKEN, the rest from Vault.
 
 [carrier_sync]
 base_url = "https://carrier-sync.daymoor.app"
@@ -11,3 +11,10 @@ uri = "s3://daymoor-backups/exports/"
 [edi]
 sftp = "edi-ops@sftp.edi.daymoor.com"
 gateway_url = "https://edi-gw.int.daymoor.dev"
+
+[notify]
+slack_webhook_url = "https://hooks.slack.com/services/<workspace-id>/<channel-id>/<webhook-token>"
+slack_channel = "#platform-oncall"
+datadog_api_key = "<your-datadog-api-key>"
+datadog_site = "datadoghq.com"
+pagerduty_routing_key = "<routing-key>"

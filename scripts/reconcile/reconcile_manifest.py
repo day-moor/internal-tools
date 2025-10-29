@@ -4,10 +4,11 @@
 The nightly export job writes one gzipped JSON manifest per carrier under
 s3://daymoor-backups/exports/manifests/YYYY/MM/DD/. This script reads it, sends it to
 carrier-sync's ops endpoint (https://carrier-sync.daymoor.app/x/ops/reconcile-manifest) and
-prints the shipments whose status or charges disagree.
+prints the shipments whose status or charges disagree. With --notify it posts the summary to
+Slack and opens a PagerDuty incident when there are blocking mismatches.
 
 Usage:
-    reconcile_manifest.py --date 2025-07-08 [--carrier ABCD] [--dry-run]
+    reconcile_manifest.py --date 2026-03-02 [--carrier ABCD] [--dry-run] [--notify]
 
 Environment:
     DM_OPS_TOKEN    carrier-sync ops token, sent as X-Ops-Token
@@ -77,11 +78,33 @@ def reconcile(rows: list[dict], day: dt.date, token: str, dry_run: bool, timeout
     return response.json()
 
 
+def notify_slack(webhook_url: str, channel: str, text: str) -> None:
+    requests.post(webhook_url, json={"channel": channel, "text": text}, timeout=10).raise_for_status()
+
+
+def page_oncall(routing_key: str, summary: str, details: dict) -> None:
+    requests.post(
+        "https://events.pagerduty.com/v2/enqueue",
+        json={
+            "routing_key": routing_key,
+            "event_action": "trigger",
+            "payload": {
+                "summary": summary,
+                "source": "reconcile_manifest",
+                "severity": "error",
+                "custom_details": details,
+            },
+        },
+        timeout=10,
+    ).raise_for_status()
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--date", type=dt.date.fromisoformat, default=dt.date.today() - dt.timedelta(days=1))
     parser.add_argument("--carrier", help="only this SCAC")
     parser.add_argument("--dry-run", action="store_true", help="ask carrier-sync to compare without fixing")
+    parser.add_argument("--notify", action="store_true", help="post to Slack and page on blocking mismatches")
     args = parser.parse_args()
 
     token = os.environ.get("DM_OPS_TOKEN")
@@ -91,6 +114,7 @@ def main() -> int:
 
     settings = load_settings()
     timeout = settings.get("carrier_sync", {}).get("timeout_seconds", 60)
+    notify = settings.get("notify", {})
 
     s3 = boto3.client("s3")
     keys = manifest_keys(s3, args.date, args.carrier)
@@ -102,10 +126,21 @@ def main() -> int:
     result = reconcile(rows, args.date, token, args.dry_run, timeout)
 
     mismatches = result.get("mismatches", [])
-    print(f"reconcile {args.date}: {len(rows)} rows, {len(mismatches)} mismatches")
+    blocking = [m for m in mismatches if m.get("blocking")]
+    summary = (
+        f"reconcile {args.date}: {len(rows)} rows, {len(mismatches)} mismatches, "
+        f"{len(blocking)} blocking{' (dry run)' if args.dry_run else ''}"
+    )
+    print(summary)
     for m in mismatches:
         print(f"  {m['shipmentId']}  {m['field']}: manifest={m['manifest']!r} tms={m['tms']!r}")
-    return 1 if any(m.get("blocking") for m in mismatches) else 0
+
+    if args.notify and notify:
+        notify_slack(notify["slack_webhook_url"], notify.get("slack_channel", "#platform-oncall"), summary)
+        if blocking:
+            page_oncall(notify["pagerduty_routing_key"], summary, {"blocking": blocking[:20]})
+
+    return 1 if blocking else 0
 
 
 if __name__ == "__main__":
