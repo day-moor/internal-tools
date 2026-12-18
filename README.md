@@ -9,6 +9,10 @@ compatibility promises.
 | `edi/replay_batch.sh` | Re-run a failed EDI batch through the gateway |
 | `tms/` | Notes on the McLeod LoadMaster TMS and how it feeds carrier-sync |
 
+- Runbooks: https://runbooks.daymoor.dev
+- Dashboards: Grafana at https://grafana.ops.daymoor.dev (VPN)
+- On-call: Slack #platform-oncall
+
 ## Setup
 
 ```sh
