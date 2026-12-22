@@ -1,0 +1,21 @@
+# Manual only. Actions is disabled for this repository; the image is built on the platform team's
+# build host with the same steps until the self-hosted runners come back.
+name: build-image
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: [self-hosted, linux, daymoor-build]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Log in to the internal registry
+        run: echo "$REGISTRY_PASSWORD" | docker login registry.int.daymoor.dev -u ci-reconcile --password-stdin
+        env:
+          REGISTRY_PASSWORD: ${{ secrets.INTERNAL_REGISTRY_PASSWORD }}
+      - run: docker build -t "registry.int.daymoor.dev/ops/reconcile:${GITHUB_SHA}" .
+      - run: docker push "registry.int.daymoor.dev/ops/reconcile:${GITHUB_SHA}"
