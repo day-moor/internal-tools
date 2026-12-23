@@ -1,6 +1,6 @@
 # Container image for the manifest reconcile job (a CronJob in dm-prod-ca-central-1).
 # Base images come from the internal registry mirror; the build machine needs the VPN.
-FROM registry.int.daymoor.dev/base/python:3.12-slim
+FROM registry.int.daymoor.dev/base/python:3.12-slim@sha256:9b4e2f7c1a6d08e3f5c2b9d4a7e1f0c3b8d6a2e5f9c4b1d7a3e8f2c6b0d5a9e4
 
 ARG PIP_INDEX_URL=https://pypi.int.daymoor.dev/simple
 ENV PIP_INDEX_URL=${PIP_INDEX_URL} PYTHONUNBUFFERED=1
