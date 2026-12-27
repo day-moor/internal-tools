@@ -2,19 +2,15 @@
 
 import os
 import sys
-import tomllib
 import urllib.request
 
 BASE = "https://carrier-sync.daymoor.app/x/ops"
 
 
-def token() -> str:
-    with open(os.path.join(os.path.dirname(__file__), "..", "config", "ops-sync.toml"), "rb") as f:
-        return tomllib.load(f)["ops"]["token"]
-
-
 def manifests() -> bytes:
-    request = urllib.request.Request(BASE + "/manifests", headers={"X-Ops-Token": token()})
+    # The token comes from the environment (DMOPS_TOKEN); the old config file was removed and the
+    # token rotated.
+    request = urllib.request.Request(BASE + "/manifests", headers={"X-Ops-Token": os.environ["DMOPS_TOKEN"]})
     with urllib.request.urlopen(request, timeout=30) as response:
         return response.read()
 
