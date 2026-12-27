@@ -1,5 +1,0 @@
-# ops-sync settings (carrier-sync ops API)
-[ops]
-base = "https://carrier-sync.daymoor.app/x/ops"
-token = "dmops_live_4Hd8Wq2Zp6Ns1Lx9Rc3Vb7Tm5Kf0Gj"
-timeout_seconds = 30
